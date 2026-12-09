@@ -28,7 +28,7 @@ This project is being developed as a practical engineering journey to strengthen
 
 Rather than focusing only on basic CRUD operations, the goal is to implement real business workflows and understand the engineering decisions behind them.
 
-> **Current focus:** Building a reliable Spring Boot backend and establishing the foundation for a secure, AI-enabled procurement platform.
+> **Current focus:** Spring Boot backend workflows, multi-organization inventory, and Docker/CI are implemented and tested; next up are Spring AI Copilot integration and the Flutter frontend.
 
 ---
 
@@ -83,25 +83,25 @@ The objective is not simply to display information, but to implement the busines
 
 The following technologies represent the planned stack. Their implementation status will be updated as development progresses.
 
-| Area                   | Technology                        | Purpose                                              |
-| ---------------------- | --------------------------------- | ---------------------------------------------------- |
-| Programming language   | Java                              | Backend business logic                               |
-| Backend framework      | Spring Boot                       | REST APIs and application architecture               |
-| AI integration         | Spring AI                         | LLM integration, tool calling, and RAG               |
-| Frontend               | Flutter                           | Responsive web application and future mobile support |
-| Database               | MySQL                             | Persistent business data                             |
-| ORM                    | Spring Data JPA / Hibernate       | Database access and entity relationships             |
-| Security               | Spring Security                   | Authentication and authorization                     |
-| API documentation      | OpenAPI / Swagger                 | API exploration and documentation                    |
-| Backend testing        | JUnit 5 / Mockito                 | Unit and service-layer testing                       |
-| Integration testing    | Spring Boot Test / Testcontainers | Testing application and database integration         |
-| API testing            | Postman                           | Endpoint validation                                  |
-| Containerization       | Docker / Docker Compose           | Reproducible development and deployment              |
-| CI/CD                  | GitHub Actions                    | Automated testing and build workflows                |
-| Cloud platform         | AWS                               | Application hosting and operational infrastructure   |
-| Infrastructure as Code | Terraform                         | Reproducible infrastructure provisioning             |
-| Observability          | Spring Boot Actuator / Micrometer | Health checks and application metrics                |
-| Version control        | Git / GitHub                      | Source control and collaboration                     |
+| Area                   | Technology                        | Status      | Purpose                                              |
+| ---------------------- | --------------------------------- | ----------- | ---------------------------------------------------- |
+| Programming language   | Java 17                           | Implemented | Backend business logic                               |
+| Backend framework      | Spring Boot 4.1.1                 | Implemented | REST APIs and application architecture               |
+| AI integration         | Spring AI                         | Planned     | LLM integration, tool calling, and RAG               |
+| Frontend               | Flutter                           | Planned     | Responsive web application and future mobile support |
+| Database               | MySQL 8                           | Implemented | Persistent business data                             |
+| Schema migrations      | Flyway (`V1`–`V10`)               | Implemented | Versioned database schema evolution                  |
+| ORM                    | Spring Data JPA / Hibernate       | Implemented | Database access and entity relationships             |
+| Security               | Spring Security (Stateless JWT)   | Implemented | Authentication and membership-based authorization    |
+| API documentation      | OpenAPI / Swagger (`springdoc`)   | Implemented | API exploration and documentation                    |
+| Backend testing        | JUnit 5 / Mockito                 | Implemented | Unit and service-layer testing                       |
+| Integration testing    | Spring Boot Test / Testcontainers | Implemented | Testing application, WebMvc, and MySQL integration   |
+| Containerization       | Docker / Docker Compose           | Implemented | Reproducible local services and backend packaging    |
+| CI/CD                  | GitHub Actions                    | Implemented | Automated testing and Docker build verification      |
+| Cloud platform         | AWS                               | Planned     | Application hosting and operational infrastructure   |
+| Infrastructure as Code | Terraform                         | Planned     | Reproducible infrastructure provisioning             |
+| Observability          | Spring Boot Actuator              | Implemented | Health checks (`/actuator/health`) and info metrics  |
+| Version control        | Git / GitHub                      | Implemented | Source control and collaboration                     |
 
 **Implementation principle:** Technologies will be introduced when they solve a real requirement. The project will start with a modular monolith rather than introducing microservices prematurely.
 
@@ -168,7 +168,17 @@ Planned functionality:
 
 Authentication versus authorization, Spring Security, DTO validation, exception handling, access-control testing, and secure API design.
 
-**Status:** Planned.
+**Status:** Implemented (except refresh-token lifecycle, which remains planned).
+
+Implemented functionality:
+
+* User registration and login (`/api/v1/auth/register`, `/api/v1/auth/login`) with BCrypt password hashing and HS256 JWT authentication.
+* Multi-organization onboarding (`/api/v1/organizations/onboard`) and `GET /api/v1/organizations/my`.
+* Organization capabilities (`BUYER`, `SUPPLIER`) with capability management and audit history.
+* Organization memberships (`/api/v1/memberships/*`) with `OWNER` / `ADMIN` / `MEMBER` roles, invitations, activation/suspension, and per-member capability assignments.
+* Organization-level data isolation enforced via `MembershipAuthorizationService`.
+* Standardized DTO validation and `GlobalExceptionHandler` (`ApiError`) responses.
+* *Planned:* Refresh-token lifecycle management.
 
 ### 2. Supplier and Product Management
 
@@ -188,7 +198,13 @@ Planned functionality:
 
 Relational database design, entity relationships, indexing, query optimization, pagination, and business-layer validation.
 
-**Status:** Planned.
+**Status:** Implemented (supplier verification workflow remains planned).
+
+Implemented functionality:
+
+* Supplier profile management (`/api/v1/suppliers`) and buyer-supplier relationship workflows (`/api/v1/relationships`, request/approve/reject).
+* Product catalog (`/api/v1/products`) with pagination, sorting, and dynamic filtering (keyword, price range, minimum quantity).
+* *Planned:* Supplier verification workflow.
 
 ### 3. Request for Quotation (RFQ)
 
@@ -208,7 +224,12 @@ Planned functionality:
 
 State transitions, request validation, transaction boundaries, domain modeling, and REST API design.
 
-**Status:** Planned.
+**Status:** Implemented (single-product RFQs; multi-item RFQs remain planned).
+
+Implemented functionality:
+
+* Create and inspect buyer procurement requests (`/api/v1/procurement-requests`).
+* Submit, review, accept, and reject supplier quotations (`/api/v1/quotations`) with automatic transition to `QUOTATIONS_RECEIVED` and active buyer-supplier relationship checks.
 
 ### 4. Quotation Comparison
 
@@ -227,7 +248,12 @@ Planned functionality:
 
 Business-rule implementation, deterministic calculations, data validation, structured API responses, and automated testing.
 
-**Status:** Planned.
+**Status:** Implemented.
+
+Implemented functionality:
+
+* Deterministic quotation comparison (`/api/v1/quotations/procurement-request/{id}/compare`) comparing unit prices, estimated totals, requested vs. offered quantities, delivery dates, target-price variance, and highlighting lowest-price and fastest-delivery offers.
+* Accept or reject eligible quotations with state-transition validation.
 
 ### 5. Purchase Order Management
 
@@ -247,7 +273,14 @@ Planned functionality:
 
 Database transactions, idempotency, concurrency control, audit logging, and consistency between related entities.
 
-**Status:** Planned.
+**Status:** Implemented.
+
+Implemented functionality:
+
+* Idempotent purchase order creation from accepted quotations (`/api/v1/orders/quotation/{quotationId}` with unique constraint on `quotation_id`).
+* State-transition enforcement (`CREATED` -> `CONFIRMED` -> `SHIPPED` -> `DELIVERED` / `CANCELLED`).
+* Organization-scoped listings (`/api/v1/orders/my`, `/api/v1/payments/my`, `/api/v1/shipments/my`).
+* Payment processing (`/api/v1/payments`), partial/full refund lifecycle (`/api/v1/refunds`), and shipment tracking progression (`/api/v1/shipments`).
 
 ### 6. Inventory and Replenishment
 
@@ -266,7 +299,15 @@ Planned functionality:
 
 Concurrent updates, transactional data changes, database constraints, scheduled tasks, aggregation queries, and inventory consistency.
 
-**Status:** Planned.
+**Status:** Implemented (automated replenishment suggestions remain planned).
+
+Implemented functionality:
+
+* Organization-owned inventory (`/api/v1/organization-inventory/*`) tracking `on_hand_quantity`, `reserved_quantity`, and weighted `average_unit_cost`.
+* Stock-in, stock-out, and adjustment operations with pessimistic locking and immutable `organization_inventory_transactions` audit trail.
+* Automatic supplier stock reservation (`RESERVED`), cancellation release (`RELEASED`), dispatch deduction (`SHIPPED`), and buyer Goods Receipt (`GRN_ACCEPTED`) on order delivery.
+* Paginated low-stock alerts, inventory summary, valuation, movement analytics, and scheduled daily inventory snapshots with execution audit tracking (`V9`).
+* *Planned:* Automated replenishment suggestions.
 
 ### 7. AI-Powered TradeFlow Copilot
 
@@ -345,7 +386,12 @@ Planned work:
 
 Test isolation, mocking, integration testing, regression prevention, test data management, and reliability.
 
-**Status:** Planned.
+**Status:** Implemented (Flutter & AI evaluation tests remain planned).
+
+Implemented work:
+
+* 432 automated backend tests across unit tests (`*ServiceTest`), `@WebMvcTest` controller security/validation tests, and MySQL 8 `@Testcontainers` integration tests (Flyway migrations, transactional rollback, concurrency locking, and aggregation queries).
+* *Planned:* Flutter widget/integration tests and Spring AI retrieval/response evaluation.
 
 ### 9. Docker and Deployment
 
@@ -369,7 +415,14 @@ Potential AWS services will be selected according to the actual deployment requi
 
 Containerization, environment configuration, networking, CI/CD, infrastructure as code, observability, and deployment troubleshooting.
 
-**Status:** Planned.
+**Status:** In progress (local Docker & CI implemented; AWS & Terraform remain planned).
+
+Implemented work:
+
+* Multi-stage backend `Dockerfile` and `docker-compose.yml` (`mysql:8.0.36` + `tradeflow-api`).
+* Externalized configuration via `.env.example` and `/actuator/health` container health checks.
+* GitHub Actions CI workflow (`.github/workflows/backend-ci.yml`) running `./mvnw clean test -B` and `docker build`.
+* *Planned:* AWS deployment, Terraform infrastructure, and production monitoring/alerting.
 
 ---
 
@@ -444,19 +497,21 @@ This repository represents an ongoing engineering and learning project. Features
 
 | Milestone                                | Status      |
 | ---------------------------------------- | ----------- |
-| Project vision and requirements          | In progress |
-| Initial architecture and database design | Planned     |
-| Spring Boot foundation                   | Planned     |
-| Authentication and authorization         | Planned     |
-| Supplier and product management          | Planned     |
-| RFQ and quotation workflows              | Planned     |
-| Purchase order management                | Planned     |
-| Flutter integration                      | Planned     |
+| Project vision and requirements          | Completed   |
+| Initial architecture and database design | Completed   |
+| Spring Boot foundation                   | Completed   |
+| Authentication and authorization         | Completed   |
+| Multi-organization memberships           | Completed   |
+| Supplier and product management          | Completed   |
+| RFQ and quotation comparison workflows   | Completed   |
+| Purchase orders, payments, and shipments | Completed   |
+| Organization-owned inventory & snapshots | Completed   |
+| Backend automated testing (432 tests)    | Completed   |
+| Docker and GitHub Actions CI             | Completed   |
 | Spring AI integration                    | Planned     |
-| Automated testing                        | Planned     |
-| Docker and CI/CD                         | Planned     |
+| Flutter integration                      | Planned     |
 | AWS deployment and Terraform             | Planned     |
-| Production-readiness improvements        | Planned     |
+| Production-readiness improvements        | In progress |
 
 Update this table as the repository evolves so visitors can distinguish completed work from future plans.
 
@@ -466,18 +521,21 @@ Update this table as the repository evolves so visitors can distinguish complete
 
 This section will be updated regularly to show what I am working on now.
 
-**Current focus:** Establishing the core application architecture and implementing the first end-to-end procurement workflow.
+**Current focus:** Backend procurement, membership, and organization-inventory workflows are containerized and covered by CI; preparing for Spring AI Copilot integration and the Flutter client.
 
-**Immediate priorities:**
+**Completed highlights:**
 
-* Define the initial database schema.
-* Establish consistent API conventions.
-* Implement supplier and product management.
-* Add validation and centralized exception handling.
-* Test endpoints using Postman.
-* Prepare the backend for authenticated procurement workflows.
+* Defined versioned MySQL schema with Flyway (`V1`–`V10`) and Hibernate validation.
+* Implemented multi-organization onboarding, capability audit, and membership RBAC (`MembershipAuthorizationService`).
+* Built end-to-end RFQ -> quotation comparison -> purchase order -> payment/refund -> shipment -> organization inventory & GRN workflows.
+* Added 432 unit, WebMvc, and MySQL Testcontainers tests.
+* Configured multi-stage `Dockerfile`, `docker-compose.yml`, and GitHub Actions CI.
 
-**Next milestone:** Implement the RFQ and quotation workflow, then introduce the first Spring AI feature.
+**Next milestones:**
+
+* Add Spring AI Copilot (structured quotation analysis and authorized tool-calling).
+* Scaffold the Flutter web/mobile application against the OpenAPI contract.
+* Provision cloud deployment via Terraform on AWS.
 
 > Progress should be reflected through actual commits, working code, API tests, and updated documentation.
 
@@ -488,52 +546,92 @@ This section will be updated regularly to show what I am working on now.
 The repository is expected to evolve toward a structure similar to the following:
 
 ```text
-tradeflow/
+TradeFlow/
+├── .github/
+│   └── workflows/
+│       └── backend-ci.yml         # Maven test suite & Docker build CI
 ├── backend/
-│   ├── src/
-│   │   ├── main/
-│   │   └── test/
-│   ├── pom.xml
-│   └── Dockerfile
-│
-├── frontend/
-│   ├── lib/
-│   ├── test/
-│   └── pubspec.yaml
-│
-├── docs/
-│   ├── architecture.md
-│   ├── database-design.md
-│   ├── api-design.md
-│   └── development-roadmap.md
-│
-├── infrastructure/
-│   └── terraform/
-│
+│   └── tradeflow-api/
+│       ├── src/
+│       │   ├── main/
+│       │   │   ├── java/com/tradeflow/api/
+│       │   │   │   ├── config/        # Security, JWT, OpenAPI, Password config
+│       │   │   │   ├── inventory/     # Org-owned inventory, snapshots, legacy inventory
+│       │   │   │   ├── membership/    # Org memberships & member capabilities
+│       │   │   │   ├── order/         # Purchase orders
+│       │   │   │   ├── organization/  # Orgs, capabilities & audit
+│       │   │   │   ├── payment/       # Payments & refunds
+│       │   │   │   ├── procurement/   # Procurement requests (RFQs)
+│       │   │   │   ├── product/       # Product catalog & filtering
+│       │   │   │   ├── quotation/     # Quotations & comparison
+│       │   │   │   ├── relationship/  # Buyer-supplier relationships
+│       │   │   │   ├── security/      # MembershipAuthorizationService
+│       │   │   │   ├── shipment/      # Shipments & tracking status
+│       │   │   │   ├── supplier/      # Supplier profiles
+│       │   │   │   └── user/          # Auth & users
+│       │   │   └── resources/
+│       │   │       ├── application.properties
+│       │   │       └── db/migration/  # Flyway V1..V10 SQL migrations
+│       │   └── test/                  # Unit, WebMvc, and Testcontainers tests
+│       ├── Dockerfile
+│       ├── .dockerignore
+│       ├── mvnw / mvnw.cmd
+│       └── pom.xml
+├── .env.example
 ├── docker-compose.yml
 ├── .gitignore
 └── README.md
 ```
 
-This is a proposed layout. Directories will be added as the corresponding components are created.
-
 ---
 
 ## Running the Project
 
-Local setup instructions will be added as the first runnable application components are completed.
+### Prerequisites
 
-The eventual documentation will include:
+* **Docker & Docker Compose** (recommended for running MySQL + API together, and required for Testcontainers integration tests)
+* **Java 17+** (if running or testing the backend directly with the Maven Wrapper)
 
-* Prerequisites.
-* Environment configuration.
-* Database setup.
-* Backend startup.
-* Frontend startup.
-* API documentation.
-* Automated test commands.
-* Docker-based setup.
-* Deployment instructions.
+### 1. Run with Docker Compose (Recommended)
+
+1. Create a local `.env` file from `.env.example`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Update `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD`, and `JWT_SECRET` in `.env` (generate a Base64-encoded 256-bit JWT secret with `openssl rand -base64 32`).
+
+3. Start MySQL 8 and the Spring Boot API:
+
+   ```bash
+   docker compose up --build
+   ```
+
+4. Verify the running services:
+   * **Health check:** `http://localhost:8080/actuator/health`
+   * **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+   * **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
+
+### 2. Run Locally Without Docker for the API
+
+Ensure a MySQL 8 instance is running on `localhost:3306` with a `tradeflow_db` database, set `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET`, and start the backend:
+
+```bash
+cd backend/tradeflow-api
+./mvnw spring-boot:run   # or .\mvnw.cmd spring-boot:run on Windows
+```
+
+Flyway applies migrations `V1`–`V10` automatically on startup.
+
+### 3. Run Automated Tests
+
+Unit, `@WebMvcTest`, and MySQL `@Testcontainers` integration tests run with Docker available:
+
+```bash
+cd backend/tradeflow-api
+./mvnw clean test        # or .\mvnw.cmd clean test on Windows
+```
 
 Sensitive configuration values, API keys, database passwords, and cloud credentials must not be committed to the repository.
 
