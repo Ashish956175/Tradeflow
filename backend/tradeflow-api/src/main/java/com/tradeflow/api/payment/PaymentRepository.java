@@ -23,4 +23,24 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByIdForUpdate(
             @Param("paymentId") Long paymentId
     );
+
+    @Query("""
+            SELECT p
+            FROM Payment p
+            WHERE (:status IS NULL OR p.status = :status)
+              AND (
+                  (:includeBuyer = true
+                   AND p.purchaseOrder.quotation.procurementRequest.buyerOrganization.id = :organizationId)
+                  OR
+                  (:includeSupplier = true
+                   AND p.purchaseOrder.quotation.supplier.organization.id = :organizationId)
+              )
+            ORDER BY p.createdAt DESC
+            """)
+    List<Payment> findByOrganizationScope(
+            @Param("organizationId") Long organizationId,
+            @Param("includeBuyer") boolean includeBuyer,
+            @Param("includeSupplier") boolean includeSupplier,
+            @Param("status") PaymentStatus status
+    );
 }

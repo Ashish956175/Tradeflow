@@ -152,6 +152,60 @@ public class PurchaseOrderService {
         return purchaseOrderRepository.findByStatus(status);
     }
 
+    // Retrieve orders scoped to an organization based on BUYER/SUPPLIER capabilities.
+    @Transactional(readOnly = true)
+    public List<PurchaseOrder> getOrganizationOrders(
+            Long organizationId,
+            OrderStatus status,
+            String authenticatedEmail
+    ) {
+        if (organizationId == null || organizationId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid organization ID is required"
+            );
+        }
+
+        User user = membershipAuthorizationService
+                .getAuthenticatedUser(authenticatedEmail);
+
+        if (user.getRole() == UserRole.ADMIN) {
+            return purchaseOrderRepository.findByOrganizationScope(
+                    organizationId,
+                    true,
+                    true,
+                    status
+            );
+        }
+
+        membershipAuthorizationService.requireAnyOrganizationCapability(
+                authenticatedEmail,
+                organizationId,
+                OrganizationCapability.BUYER,
+                OrganizationCapability.SUPPLIER
+        );
+
+        boolean includeBuyer = membershipAuthorizationService
+                .hasOrganizationCapability(
+                        authenticatedEmail,
+                        organizationId,
+                        OrganizationCapability.BUYER
+                );
+        boolean includeSupplier = membershipAuthorizationService
+                .hasOrganizationCapability(
+                        authenticatedEmail,
+                        organizationId,
+                        OrganizationCapability.SUPPLIER
+                );
+
+        return purchaseOrderRepository.findByOrganizationScope(
+                organizationId,
+                includeBuyer,
+                includeSupplier,
+                status
+        );
+    }
+
     // Supplier members with SUPPLIER capability confirm orders and reserve inventory.
     @Transactional
     public PurchaseOrder confirmOrder(

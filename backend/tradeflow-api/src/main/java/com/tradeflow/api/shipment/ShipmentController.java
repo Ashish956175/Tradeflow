@@ -43,6 +43,22 @@ public class ShipmentController {
         return shipmentService.getAllShipments(jwt.getSubject());
     }
 
+    // Retrieve shipments scoped to an organization.
+    @GetMapping("/my")
+    public List<Shipment> getOrganizationShipments(
+            @RequestHeader("X-Organization-Id")
+            @Positive(message = "Organization ID must be positive")
+            Long organizationId,
+            @RequestParam(required = false) ShipmentStatus status,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return shipmentService.getOrganizationShipments(
+                organizationId,
+                status,
+                jwt.getSubject()
+        );
+    }
+
     // Retrieve a shipment by ID after checking ownership.
     @GetMapping("/{id}")
     public Shipment getShipmentById(

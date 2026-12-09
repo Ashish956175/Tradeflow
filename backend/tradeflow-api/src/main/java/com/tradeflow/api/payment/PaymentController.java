@@ -43,6 +43,22 @@ public class PaymentController {
         return paymentService.getAllPayments(jwt.getSubject());
     }
 
+    // Retrieve payments scoped to an organization
+    @GetMapping("/my")
+    public List<PaymentResponse> getOrganizationPayments(
+            @RequestHeader("X-Organization-Id")
+            @Positive(message = "Organization ID must be positive")
+            Long organizationId,
+            @RequestParam(required = false) PaymentStatus status,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return paymentService.getOrganizationPayments(
+                organizationId,
+                status,
+                jwt.getSubject()
+        );
+    }
+
     // Retrieve a payment by its ID
     @GetMapping("/{id}")
     public PaymentResponse getPaymentById(

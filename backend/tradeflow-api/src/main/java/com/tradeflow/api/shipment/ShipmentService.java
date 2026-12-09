@@ -185,6 +185,60 @@ public class ShipmentService {
         return shipmentRepository.findByStatus(status);
     }
 
+    // Retrieve shipments scoped to an organization based on BUYER/SUPPLIER capabilities.
+    @Transactional(readOnly = true)
+    public List<Shipment> getOrganizationShipments(
+            Long organizationId,
+            ShipmentStatus status,
+            String authenticatedEmail
+    ) {
+        if (organizationId == null || organizationId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid organization ID is required"
+            );
+        }
+
+        User user = membershipAuthorizationService
+                .getAuthenticatedUser(authenticatedEmail);
+
+        if (user.getRole() == UserRole.ADMIN) {
+            return shipmentRepository.findByOrganizationScope(
+                    organizationId,
+                    true,
+                    true,
+                    status
+            );
+        }
+
+        membershipAuthorizationService.requireAnyOrganizationCapability(
+                authenticatedEmail,
+                organizationId,
+                OrganizationCapability.BUYER,
+                OrganizationCapability.SUPPLIER
+        );
+
+        boolean includeBuyer = membershipAuthorizationService
+                .hasOrganizationCapability(
+                        authenticatedEmail,
+                        organizationId,
+                        OrganizationCapability.BUYER
+                );
+        boolean includeSupplier = membershipAuthorizationService
+                .hasOrganizationCapability(
+                        authenticatedEmail,
+                        organizationId,
+                        OrganizationCapability.SUPPLIER
+                );
+
+        return shipmentRepository.findByOrganizationScope(
+                organizationId,
+                includeBuyer,
+                includeSupplier,
+                status
+        );
+    }
+
     // Only the supplier with SUPPLIER capability can update shipment status.
     // Platform ADMIN is read-only for shipment operations.
     @Transactional

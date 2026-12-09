@@ -1137,4 +1137,72 @@ class QuotationServiceTest {
 
         verify(quotationRepository, never()).save(any());
     }
+
+    // ---------------------------------------------------------
+    // Quotation comparison
+    // ---------------------------------------------------------
+
+    @Test
+    void compareQuotations_shouldIdentifyLowestPriceAndFastestDelivery() {
+        authenticate(BUYER_EMAIL, buyerUser);
+        stubBuyerOrganization();
+        authorizeBuyer(BUYER_EMAIL);
+
+        com.tradeflow.api.product.Product product = mock(com.tradeflow.api.product.Product.class);
+        when(product.getId()).thenReturn(5L);
+        when(product.getName()).thenReturn("Safety Gloves");
+        when(procurementRequest.getId()).thenReturn(PROCUREMENT_REQUEST_ID);
+        when(procurementRequest.getProduct()).thenReturn(product);
+        when(procurementRequest.getRequestedQuantity()).thenReturn(100);
+        when(procurementRequest.getTargetUnitPrice()).thenReturn(new BigDecimal("110.00"));
+        when(procurementRequest.getRequiredDeliveryDate()).thenReturn(LocalDate.now().plusDays(15));
+
+        when(supplier.getId()).thenReturn(SUPPLIER_ID);
+        when(supplier.getName()).thenReturn("Supplier A");
+        when(otherSupplier.getId()).thenReturn(OTHER_SUPPLIER_ID);
+        when(otherSupplier.getName()).thenReturn("Supplier B");
+
+        Quotation cheaperSlower = new Quotation(
+                procurementRequest,
+                supplier,
+                new BigDecimal("100.00"),
+                100,
+                LocalDate.now().plusDays(12)
+        );
+        ReflectionTestUtils.setField(cheaperSlower, "id", 1L);
+
+        Quotation pricierFaster = new Quotation(
+                procurementRequest,
+                otherSupplier,
+                new BigDecimal("125.00"),
+                80,
+                LocalDate.now().plusDays(5)
+        );
+        ReflectionTestUtils.setField(pricierFaster, "id", 2L);
+
+        when(procurementRequestRepository.findById(PROCUREMENT_REQUEST_ID))
+                .thenReturn(Optional.of(procurementRequest));
+        when(quotationRepository.findByProcurementRequest_Id(PROCUREMENT_REQUEST_ID))
+                .thenReturn(List.of(pricierFaster, cheaperSlower));
+
+        QuotationComparisonResponse comparison =
+                quotationService.compareQuotations(PROCUREMENT_REQUEST_ID, BUYER_EMAIL);
+
+        assertEquals(2, comparison.totalQuotations());
+        assertEquals(1L, comparison.lowestPriceQuotationId());
+        assertEquals(2L, comparison.fastestDeliveryQuotationId());
+
+        QuotationComparisonItemResponse first = comparison.quotations().get(0);
+        assertEquals(1L, first.quotationId());
+        assertTrue(first.lowestPrice());
+        assertFalse(first.fastestDelivery());
+        assertTrue(first.meetsRequestedQuantity());
+        assertTrue(first.meetsRequiredDeliveryDate());
+        assertEquals(new BigDecimal("-10.00"), first.priceDifferenceFromTarget());
+
+        QuotationComparisonItemResponse second = comparison.quotations().get(1);
+        assertEquals(2L, second.quotationId());
+        assertFalse(second.meetsRequestedQuantity());
+        assertTrue(second.fastestDelivery());
+    }
 }

@@ -914,4 +914,29 @@ class PaymentServiceTest {
 
         verify(paymentRepository, never()).findAll();
     }
+
+    @Test
+    void getOrganizationPayments_shouldFilterByCapabilitiesAndStatus() {
+        authenticateBuyer();
+        configurePaymentMapping();
+
+        when(membershipAuthorizationService.hasOrganizationCapability(
+                BUYER_EMAIL, BUYER_ORGANIZATION_ID, OrganizationCapability.BUYER
+        )).thenReturn(true);
+        when(membershipAuthorizationService.hasOrganizationCapability(
+                BUYER_EMAIL, BUYER_ORGANIZATION_ID, OrganizationCapability.SUPPLIER
+        )).thenReturn(false);
+        when(paymentRepository.findByOrganizationScope(
+                BUYER_ORGANIZATION_ID, true, false, PaymentStatus.COMPLETED
+        )).thenReturn(List.of(payment));
+
+        List<PaymentResponse> result = paymentService.getOrganizationPayments(
+                BUYER_ORGANIZATION_ID, PaymentStatus.COMPLETED, BUYER_EMAIL
+        );
+
+        assertEquals(1, result.size());
+        verify(paymentRepository).findByOrganizationScope(
+                BUYER_ORGANIZATION_ID, true, false, PaymentStatus.COMPLETED
+        );
+    }
 }

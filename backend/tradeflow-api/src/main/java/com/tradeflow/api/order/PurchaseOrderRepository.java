@@ -24,5 +24,24 @@ public interface PurchaseOrderRepository
     @Query("SELECT po FROM PurchaseOrder po WHERE po.id = :id")
     Optional<PurchaseOrder> findByIdForUpdate(@Param("id") Long id);
 
+    @Query("""
+            SELECT po
+            FROM PurchaseOrder po
+            WHERE (:status IS NULL OR po.status = :status)
+              AND (
+                  (:includeBuyer = true
+                   AND po.quotation.procurementRequest.buyerOrganization.id = :organizationId)
+                  OR
+                  (:includeSupplier = true
+                   AND po.quotation.supplier.organization.id = :organizationId)
+              )
+            ORDER BY po.createdAt DESC
+            """)
+    List<PurchaseOrder> findByOrganizationScope(
+            @Param("organizationId") Long organizationId,
+            @Param("includeBuyer") boolean includeBuyer,
+            @Param("includeSupplier") boolean includeSupplier,
+            @Param("status") OrderStatus status
+    );
 
 }

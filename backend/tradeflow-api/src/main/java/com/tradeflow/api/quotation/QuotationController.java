@@ -54,6 +54,18 @@ public class QuotationController {
         );
     }
 
+    // Compare quotations for a procurement request as the owning buyer or admin
+    @GetMapping("/procurement-request/{procurementRequestId}/compare")
+    public QuotationComparisonResponse compareQuotations(
+            @PathVariable @Positive Long procurementRequestId,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return quotationService.compareQuotations(
+                procurementRequestId,
+                jwt.getSubject()
+        );
+    }
+
     // Get a quotation by ID
     @GetMapping("/{id}")
     public Quotation getQuotationById(

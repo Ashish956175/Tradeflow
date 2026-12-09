@@ -809,4 +809,28 @@ class PurchaseOrderServiceTest {
         );
         verify(purchaseOrderRepository).save(order);
     }
+
+    @Test
+    void getOrganizationOrders_shouldQueryBuyerAndSupplierScopesByCapabilities() {
+        authenticateBuyer();
+
+        when(membershipAuthorizationService.hasOrganizationCapability(
+                BUYER_EMAIL, BUYER_ORG_ID, OrganizationCapability.BUYER
+        )).thenReturn(true);
+        when(membershipAuthorizationService.hasOrganizationCapability(
+                BUYER_EMAIL, BUYER_ORG_ID, OrganizationCapability.SUPPLIER
+        )).thenReturn(false);
+        when(purchaseOrderRepository.findByOrganizationScope(
+                BUYER_ORG_ID, true, false, OrderStatus.CONFIRMED
+        )).thenReturn(java.util.List.of(order));
+
+        java.util.List<PurchaseOrder> orders = purchaseOrderService.getOrganizationOrders(
+                BUYER_ORG_ID, OrderStatus.CONFIRMED, BUYER_EMAIL
+        );
+
+        assertEquals(1, orders.size());
+        verify(purchaseOrderRepository).findByOrganizationScope(
+                BUYER_ORG_ID, true, false, OrderStatus.CONFIRMED
+        );
+    }
 }

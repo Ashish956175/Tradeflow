@@ -177,6 +177,66 @@ public class PaymentService {
                 .toList();
     }
 
+    // Retrieve payments scoped to an organization based on BUYER/SUPPLIER capabilities.
+    @Transactional(readOnly = true)
+    public List<PaymentResponse> getOrganizationPayments(
+            Long organizationId,
+            PaymentStatus status,
+            String authenticatedEmail
+    ) {
+        if (organizationId == null || organizationId <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A valid organization ID is required"
+            );
+        }
+
+        User user = membershipAuthorizationService
+                .getAuthenticatedUser(authenticatedEmail);
+
+        if (user.getRole() == UserRole.ADMIN) {
+            return paymentRepository.findByOrganizationScope(
+                            organizationId,
+                            true,
+                            true,
+                            status
+                    )
+                    .stream()
+                    .map(PaymentResponse::from)
+                    .toList();
+        }
+
+        membershipAuthorizationService.requireAnyOrganizationCapability(
+                authenticatedEmail,
+                organizationId,
+                OrganizationCapability.BUYER,
+                OrganizationCapability.SUPPLIER
+        );
+
+        boolean includeBuyer = membershipAuthorizationService
+                .hasOrganizationCapability(
+                        authenticatedEmail,
+                        organizationId,
+                        OrganizationCapability.BUYER
+                );
+        boolean includeSupplier = membershipAuthorizationService
+                .hasOrganizationCapability(
+                        authenticatedEmail,
+                        organizationId,
+                        OrganizationCapability.SUPPLIER
+                );
+
+        return paymentRepository.findByOrganizationScope(
+                        organizationId,
+                        includeBuyer,
+                        includeSupplier,
+                        status
+                )
+                .stream()
+                .map(PaymentResponse::from)
+                .toList();
+    }
+
     // Simulated payment completion for prototype/testing.
     @Transactional
     public PaymentResponse markPaymentAsCompleted(

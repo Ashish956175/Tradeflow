@@ -1340,4 +1340,28 @@ class ShipmentServiceTest {
         verify(shipmentRepository, never())
                 .findByStatus(any());
     }
+
+    @Test
+    void getOrganizationShipments_shouldQueryByCapabilitiesAndStatus() {
+        when(membershipAuthorizationService.getAuthenticatedUser(SUPPLIER_EMAIL))
+                .thenReturn(supplier);
+        when(membershipAuthorizationService.hasOrganizationCapability(
+                SUPPLIER_EMAIL, SUPPLIER_ORGANIZATION_ID, OrganizationCapability.BUYER
+        )).thenReturn(false);
+        when(membershipAuthorizationService.hasOrganizationCapability(
+                SUPPLIER_EMAIL, SUPPLIER_ORGANIZATION_ID, OrganizationCapability.SUPPLIER
+        )).thenReturn(true);
+        when(shipmentRepository.findByOrganizationScope(
+                SUPPLIER_ORGANIZATION_ID, false, true, ShipmentStatus.IN_TRANSIT
+        )).thenReturn(List.of(shipment));
+
+        List<Shipment> result = shipmentService.getOrganizationShipments(
+                SUPPLIER_ORGANIZATION_ID, ShipmentStatus.IN_TRANSIT, SUPPLIER_EMAIL
+        );
+
+        assertEquals(1, result.size());
+        verify(shipmentRepository).findByOrganizationScope(
+                SUPPLIER_ORGANIZATION_ID, false, true, ShipmentStatus.IN_TRANSIT
+        );
+    }
 }

@@ -18,6 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -85,7 +88,8 @@ public class QuotationService {
                         "Procurement request not found"
                 ));
 
-        if (procurementRequest.getStatus() != ProcurementStatus.OPEN) {
+        if (procurementRequest.getStatus() != ProcurementStatus.OPEN
+                && procurementRequest.getStatus() != ProcurementStatus.QUOTATIONS_RECEIVED) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Quotations can only be submitted for open procurement requests"
@@ -134,6 +138,8 @@ public class QuotationService {
                 request.offeredQuantity(),
                 request.estimatedDeliveryDate()
         );
+
+        procurementRequest.markQuotationsReceived();
 
         return quotationRepository.save(quotation);
 
@@ -344,6 +350,108 @@ public class QuotationService {
         quotation.reject();
 
         return quotationRepository.save(quotation);
+    }
+
+    @Transactional(readOnly = true)
+    public QuotationComparisonResponse compareQuotations(
+            Long procurementRequestId,
+            String authenticatedEmail
+    ) {
+        User user = authorizationService.getAuthenticatedUser(authenticatedEmail);
+
+        ProcurementRequest procurementRequest =
+                procurementRequestRepository.findById(procurementRequestId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Procurement request not found"
+                        ));
+
+        if (user.getRole() != UserRole.ADMIN) {
+            requireBuyerCapability(authenticatedEmail, procurementRequest);
+        }
+
+        List<Quotation> quotations = quotationRepository
+                .findByProcurementRequest_Id(procurementRequestId);
+
+        List<Quotation> activeQuotations = quotations.stream()
+                .filter(q -> q.getStatus() != QuotationStatus.WITHDRAWN
+                        && q.getStatus() != QuotationStatus.REJECTED)
+                .toList();
+
+        List<Quotation> rankingPool = activeQuotations.isEmpty()
+                ? quotations
+                : activeQuotations;
+
+        Long lowestPriceQuotationId = rankingPool.stream()
+                .min(Comparator
+                        .comparing(Quotation::getOfferedUnitPrice)
+                        .thenComparing(Quotation::getEstimatedDeliveryDate)
+                        .thenComparing(Quotation::getId))
+                .map(Quotation::getId)
+                .orElse(null);
+
+        Long fastestDeliveryQuotationId = rankingPool.stream()
+                .min(Comparator
+                        .comparing(Quotation::getEstimatedDeliveryDate)
+                        .thenComparing(Quotation::getOfferedUnitPrice)
+                        .thenComparing(Quotation::getId))
+                .map(Quotation::getId)
+                .orElse(null);
+
+        Integer requestedQuantity = procurementRequest.getRequestedQuantity();
+        BigDecimal targetUnitPrice = procurementRequest.getTargetUnitPrice();
+        LocalDate requiredDeliveryDate =
+                procurementRequest.getRequiredDeliveryDate();
+
+        List<QuotationComparisonItemResponse> comparisonItems = quotations.stream()
+                .sorted(Comparator
+                        .comparing(Quotation::getOfferedUnitPrice)
+                        .thenComparing(Quotation::getEstimatedDeliveryDate)
+                        .thenComparing(Quotation::getId))
+                .map(q -> {
+                    BigDecimal estimatedTotal = q.getOfferedUnitPrice()
+                            .multiply(BigDecimal.valueOf(q.getOfferedQuantity()));
+
+                    BigDecimal priceDifference = targetUnitPrice != null
+                            ? q.getOfferedUnitPrice().subtract(targetUnitPrice)
+                            : null;
+
+                    boolean meetsQuantity = requestedQuantity == null
+                            || q.getOfferedQuantity() >= requestedQuantity;
+
+                    boolean meetsDelivery = requiredDeliveryDate == null
+                            || !q.getEstimatedDeliveryDate().isAfter(requiredDeliveryDate);
+
+                    return new QuotationComparisonItemResponse(
+                            q.getId(),
+                            q.getSupplier().getId(),
+                            q.getSupplier().getName(),
+                            q.getStatus(),
+                            q.getOfferedUnitPrice(),
+                            q.getOfferedQuantity(),
+                            estimatedTotal,
+                            q.getEstimatedDeliveryDate(),
+                            priceDifference,
+                            meetsQuantity,
+                            meetsDelivery,
+                            q.getId().equals(lowestPriceQuotationId),
+                            q.getId().equals(fastestDeliveryQuotationId)
+                    );
+                })
+                .toList();
+
+        return new QuotationComparisonResponse(
+                procurementRequest.getId(),
+                procurementRequest.getProduct().getId(),
+                procurementRequest.getProduct().getName(),
+                requestedQuantity,
+                targetUnitPrice,
+                requiredDeliveryDate,
+                comparisonItems.size(),
+                lowestPriceQuotationId,
+                fastestDeliveryQuotationId,
+                comparisonItems
+        );
     }
 
     private void requireBuyerCapability(

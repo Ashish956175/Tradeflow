@@ -50,6 +50,22 @@ public class PurchaseOrderController {
         return purchaseOrderService.getAllOrders(jwt.getSubject());
     }
 
+    // Retrieve orders scoped to an organization the user belongs to.
+    @GetMapping("/my")
+    public List<PurchaseOrder> getOrganizationOrders(
+            @RequestHeader("X-Organization-Id")
+            @Positive(message = "Organization ID must be positive")
+            Long organizationId,
+            @RequestParam(required = false) OrderStatus status,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return purchaseOrderService.getOrganizationOrders(
+                organizationId,
+                status,
+                jwt.getSubject()
+        );
+    }
+
     // Retrieve an order by database ID after checking ownership.
     @GetMapping("/{id}")
     public PurchaseOrder getOrderById(

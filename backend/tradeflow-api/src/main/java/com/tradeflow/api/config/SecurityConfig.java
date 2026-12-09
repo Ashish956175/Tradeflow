@@ -162,11 +162,11 @@ public class SecurityConfig {
                                 "/api/v1/orders/quotation/*"
                         ).authenticated()
 
-                        // Create a payment
+                        // Create a payment (membership BUYER capability enforced in PaymentService)
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/payments"
-                        ).hasRole("BUYER")
+                        ).authenticated()
 
                         // Create a shipment
                         .requestMatchers(
