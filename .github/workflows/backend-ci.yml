@@ -1,0 +1,42 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend/tradeflow-api/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'backend/tradeflow-api/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/backend-ci.yml'
+
+jobs:
+  test:
+    name: Build & Test (Spring Boot + MySQL Testcontainers)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: backend/tradeflow-api/pom.xml
+
+      - name: Grant execute permission for Maven Wrapper
+        run: chmod +x backend/tradeflow-api/mvnw
+
+      - name: Run unit and integration tests
+        working-directory: backend/tradeflow-api
+        run: ./mvnw clean test -B
+
+      - name: Verify Docker image build
+        run: docker build -t tradeflow-api:ci ./backend/tradeflow-api

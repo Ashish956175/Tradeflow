@@ -1,4 +1,9 @@
 
+# Environment files
+.env
+.env.*
+!.env.example
+
 # Local database backup
 backend/tradeflow-api/tradeflow_backup.sql
 backend/tradeflow-api/tradeflow_db_before_v6.sql
