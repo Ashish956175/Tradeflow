@@ -1,6 +1,6 @@
 package com.tradeflow.api.order;
 
-import com.tradeflow.api.inventory.InventoryService;
+import com.tradeflow.api.inventory.OrganizationInventoryService;
 import com.tradeflow.api.organization.OrganizationCapability;
 import com.tradeflow.api.procurement.ProcurementRequest;
 import com.tradeflow.api.quotation.Quotation;
@@ -23,18 +23,18 @@ public class PurchaseOrderService {
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final QuotationRepository quotationRepository;
     private final MembershipAuthorizationService membershipAuthorizationService;
-    private final InventoryService inventoryService;
+    private final OrganizationInventoryService organizationInventoryService;
 
     public PurchaseOrderService(
             PurchaseOrderRepository purchaseOrderRepository,
             QuotationRepository quotationRepository,
             MembershipAuthorizationService membershipAuthorizationService,
-            InventoryService inventoryService
+            OrganizationInventoryService organizationInventoryService
     ) {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.quotationRepository = quotationRepository;
         this.membershipAuthorizationService = membershipAuthorizationService;
-        this.inventoryService = inventoryService;
+        this.organizationInventoryService = organizationInventoryService;
     }
 
     // A buyer can create an order only from their own accepted quotation.
@@ -197,7 +197,8 @@ public class PurchaseOrderService {
                 .getProduct()
                 .getId();
 
-        inventoryService.reserveForOrder(
+        organizationInventoryService.reserveForOrder(
+                supplierOrganizationId,
                 productId,
                 order.getOrderedQuantity(),
                 user,
@@ -255,7 +256,8 @@ public class PurchaseOrderService {
                 .getProduct()
                 .getId();
 
-        inventoryService.recordShipmentForOrder(
+        organizationInventoryService.recordShipmentForOrder(
+                supplierOrganizationId,
                 productId,
                 order.getOrderedQuantity(),
                 user,
@@ -265,7 +267,7 @@ public class PurchaseOrderService {
         return purchaseOrderRepository.save(order);
     }
 
-    // Buyer members with BUYER capability can mark orders as delivered.
+    // Buyer members with BUYER capability can mark orders as delivered and record GRN.
     @Transactional
     public PurchaseOrder deliverOrder(
             Long id,
@@ -276,7 +278,11 @@ public class PurchaseOrderService {
 
         rejectPlatformAdmin(user);
 
-        PurchaseOrder order = findOrderById(id);
+        PurchaseOrder order = purchaseOrderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Purchase order not found"
+                ));
 
         Long buyerOrganizationId = getBuyerOrganizationId(order);
 
@@ -294,6 +300,20 @@ public class PurchaseOrderService {
                     exception.getMessage()
             );
         }
+
+        Long productId = order.getQuotation()
+                .getProcurementRequest()
+                .getProduct()
+                .getId();
+
+        organizationInventoryService.recordGoodsReceivedForOrder(
+                buyerOrganizationId,
+                productId,
+                order.getOrderedQuantity(),
+                order.getAgreedUnitPrice(),
+                user,
+                order
+        );
 
         return purchaseOrderRepository.save(order);
     }
@@ -341,7 +361,10 @@ public class PurchaseOrderService {
                     .getProduct()
                     .getId();
 
-            inventoryService.releaseForOrder(
+            Long supplierOrganizationId = getSupplierOrganizationId(order);
+
+            organizationInventoryService.releaseForOrder(
+                    supplierOrganizationId,
                     productId,
                     order.getOrderedQuantity(),
                     user,

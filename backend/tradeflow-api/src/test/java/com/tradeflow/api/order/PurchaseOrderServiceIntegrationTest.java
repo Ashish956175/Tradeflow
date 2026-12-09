@@ -1,18 +1,16 @@
 package com.tradeflow.api.order;
 
-import com.tradeflow.api.inventory.InventoryTransaction;
-import com.tradeflow.api.inventory.InventoryTransactionRepository;
-import com.tradeflow.api.inventory.InventoryTransactionType;
+import com.tradeflow.api.inventory.OrganizationInventory;
+import com.tradeflow.api.inventory.OrganizationInventoryRepository;
+import com.tradeflow.api.inventory.OrganizationInventoryTransaction;
+import com.tradeflow.api.inventory.OrganizationInventoryTransactionRepository;
+import com.tradeflow.api.inventory.OrganizationInventoryTransactionType;
 import com.tradeflow.api.membership.MembershipCapability;
 import com.tradeflow.api.membership.MembershipCapabilityRepository;
 import com.tradeflow.api.membership.MembershipRole;
 import com.tradeflow.api.membership.MembershipStatus;
 import com.tradeflow.api.membership.OrganizationMembership;
 import com.tradeflow.api.membership.OrganizationMembershipRepository;
-import com.tradeflow.api.order.OrderStatus;
-import com.tradeflow.api.order.PurchaseOrder;
-import com.tradeflow.api.order.PurchaseOrderRepository;
-import com.tradeflow.api.order.PurchaseOrderService;
 import com.tradeflow.api.organization.Organization;
 import com.tradeflow.api.organization.OrganizationCapability;
 import com.tradeflow.api.organization.OrganizationCapabilityEntity;
@@ -83,7 +81,10 @@ class PurchaseOrderServiceIntegrationTest {
     private PurchaseOrderRepository purchaseOrderRepository;
 
     @Autowired
-    private InventoryTransactionRepository inventoryTransactionRepository;
+    private OrganizationInventoryRepository organizationInventoryRepository;
+
+    @Autowired
+    private OrganizationInventoryTransactionRepository organizationInventoryTransactionRepository;
 
     @Autowired
     private ProductRepository productRepository;
@@ -119,6 +120,8 @@ class PurchaseOrderServiceIntegrationTest {
     private OrganizationCapabilityRepository organizationCapabilityRepository;
 
     private record TestData(
+            Long buyerOrganizationId,
+            Long supplierOrganizationId,
             Long productId,
             Long orderId,
             String buyerEmail,
@@ -126,18 +129,16 @@ class PurchaseOrderServiceIntegrationTest {
     ) {
     }
 
-    private TestData createTestData(int availableQuantity) {
+    private TestData createTestData(int supplierOnHandQuantity) {
         String testId = String.valueOf(System.nanoTime());
 
         return transactionTemplate.execute(status -> {
 
-            // Create buyer organization.
             Organization buyer = new Organization();
             buyer.setName("Test Buyer");
             buyer.setBusinessEmail("buyer-" + testId + "@tradeflow.test");
             organizationRepository.saveAndFlush(buyer);
 
-            // Create supplier organization.
             Organization supplierOrganization = new Organization();
             supplierOrganization.setName("Test Supplier Organization");
             supplierOrganization.setBusinessEmail(
@@ -145,7 +146,6 @@ class PurchaseOrderServiceIntegrationTest {
             );
             organizationRepository.saveAndFlush(supplierOrganization);
 
-            // Enable organization capabilities.
             organizationCapabilityRepository.saveAndFlush(
                     new OrganizationCapabilityEntity(
                             buyer,
@@ -160,7 +160,6 @@ class PurchaseOrderServiceIntegrationTest {
                     )
             );
 
-            // Create buyer user.
             String buyerEmail =
                     "buyer-user-" + testId + "@tradeflow.test";
 
@@ -173,7 +172,6 @@ class PurchaseOrderServiceIntegrationTest {
                     )
             );
 
-            // Create supplier user.
             String supplierEmail =
                     "supplier-user-" + testId + "@tradeflow.test";
 
@@ -186,7 +184,6 @@ class PurchaseOrderServiceIntegrationTest {
                     )
             );
 
-            // Create active buyer membership.
             OrganizationMembership buyerMembership =
                     membershipRepository.saveAndFlush(
                             new OrganizationMembership(
@@ -198,7 +195,6 @@ class PurchaseOrderServiceIntegrationTest {
                             )
                     );
 
-            // Assign explicit BUYER capability.
             membershipCapabilityRepository.saveAndFlush(
                     new MembershipCapability(
                             buyerMembership,
@@ -206,7 +202,6 @@ class PurchaseOrderServiceIntegrationTest {
                     )
             );
 
-            // Create active supplier membership.
             OrganizationMembership supplierMembership =
                     membershipRepository.saveAndFlush(
                             new OrganizationMembership(
@@ -218,7 +213,6 @@ class PurchaseOrderServiceIntegrationTest {
                             )
                     );
 
-            // Assign explicit SUPPLIER capability.
             membershipCapabilityRepository.saveAndFlush(
                     new MembershipCapability(
                             supplierMembership,
@@ -226,24 +220,28 @@ class PurchaseOrderServiceIntegrationTest {
                     )
             );
 
-            // Create supplier profile.
             Supplier supplier = new Supplier();
             supplier.setOrganization(supplierOrganization);
             supplier.setName("Test Supplier");
             supplier.setEmail("supplier-" + testId + "@tradeflow.test");
             supplierRepository.saveAndFlush(supplier);
 
-            // Create product.
             Product product = new Product();
             product.setName("Integration Test Product");
             product.setDescription("Purchase order integration test");
             product.setSku("TEST-" + testId);
             product.setUnitPrice(new BigDecimal("100.00"));
-            product.setAvailableQuantity(availableQuantity);
+            product.setAvailableQuantity(0);
             product.setUnit("PIECE");
             productRepository.saveAndFlush(product);
 
-            // Create procurement request.
+            OrganizationInventory supplierInventory =
+                    new OrganizationInventory(supplierOrganization, product);
+            supplierInventory.setOnHandQuantity(supplierOnHandQuantity);
+            supplierInventory.setReservedQuantity(0);
+            supplierInventory.setAverageUnitCost(new BigDecimal("75.0000"));
+            organizationInventoryRepository.saveAndFlush(supplierInventory);
+
             ProcurementRequest request = new ProcurementRequest(
                     buyer,
                     product,
@@ -254,7 +252,6 @@ class PurchaseOrderServiceIntegrationTest {
             );
             procurementRequestRepository.saveAndFlush(request);
 
-            // Create accepted quotation.
             Quotation quotation = new Quotation(
                     request,
                     supplier,
@@ -265,7 +262,6 @@ class PurchaseOrderServiceIntegrationTest {
             quotation.accept();
             quotationRepository.saveAndFlush(quotation);
 
-            // Create purchase order.
             PurchaseOrder order = new PurchaseOrder(
                     quotation,
                     "Test delivery address"
@@ -273,6 +269,8 @@ class PurchaseOrderServiceIntegrationTest {
             purchaseOrderRepository.saveAndFlush(order);
 
             return new TestData(
+                    buyer.getId(),
+                    supplierOrganization.getId(),
                     product.getId(),
                     order.getId(),
                     buyerEmail,
@@ -282,7 +280,7 @@ class PurchaseOrderServiceIntegrationTest {
     }
 
     @Test
-    void confirmOrder_shouldReserveInventoryAndPersistConfirmedStatus() {
+    void confirmOrder_shouldReserveSupplierInventoryAndPersistConfirmedStatus() {
 
         TestData data = createTestData(100);
 
@@ -292,8 +290,11 @@ class PurchaseOrderServiceIntegrationTest {
                         data.supplierEmail()
                 );
 
-        Product updatedProduct = productRepository
-                .findById(data.productId())
+        OrganizationInventory supplierInventory = organizationInventoryRepository
+                .findByOrganization_IdAndProduct_Id(
+                        data.supplierOrganizationId(),
+                        data.productId()
+                )
                 .orElseThrow();
 
         PurchaseOrder persistedOrder = purchaseOrderRepository
@@ -302,86 +303,117 @@ class PurchaseOrderServiceIntegrationTest {
 
         assertEquals(OrderStatus.CONFIRMED, confirmedOrder.getStatus());
         assertEquals(OrderStatus.CONFIRMED, persistedOrder.getStatus());
-        assertEquals(20, updatedProduct.getAvailableQuantity());
+        assertEquals(100, supplierInventory.getOnHandQuantity());
+        assertEquals(80, supplierInventory.getReservedQuantity());
     }
 
     @Test
-    void shipOrder_shouldPersistShipmentTransactionWithoutDeductingInventoryAgain() {
+    void shipAndDeliverOrder_shouldDispatchSupplierStockAndReceiveIntoBuyerInventory() {
 
         TestData data = createTestData(100);
 
-        // Confirm order: inventory 100 -> 20.
+        // Confirm order: onHand 100, reserved 0 -> 80 (available 20).
         purchaseOrderService.confirmOrder(
                 data.orderId(),
                 data.supplierEmail()
         );
 
-        // Ship order without changing available inventory.
+        // Ship order: onHand 100 -> 20, reserved 80 -> 0.
         PurchaseOrder shippedOrder = purchaseOrderService.shipOrder(
                 data.orderId(),
                 data.supplierEmail()
         );
 
-        Product updatedProduct = productRepository
-                .findById(data.productId())
-                .orElseThrow();
+        OrganizationInventory supplierInventoryAfterShip =
+                organizationInventoryRepository
+                        .findByOrganization_IdAndProduct_Id(
+                                data.supplierOrganizationId(),
+                                data.productId()
+                        )
+                        .orElseThrow();
 
-        PurchaseOrder persistedOrder = purchaseOrderRepository
-                .findById(data.orderId())
-                .orElseThrow();
+        assertEquals(OrderStatus.SHIPPED, shippedOrder.getStatus());
+        assertEquals(20, supplierInventoryAfterShip.getOnHandQuantity());
+        assertEquals(0, supplierInventoryAfterShip.getReservedQuantity());
 
-        List<InventoryTransaction> transactions =
-                inventoryTransactionRepository
-                        .findByPurchaseOrder_IdOrderByCreatedAtDesc(
+        List<OrganizationInventoryTransaction> supplierTransactions =
+                organizationInventoryTransactionRepository
+                        .findByOrganization_IdAndPurchaseOrder_IdOrderByCreatedAtDesc(
+                                data.supplierOrganizationId(),
                                 data.orderId()
                         );
 
-        InventoryTransaction shipmentTransaction = transactions.stream()
-                .filter(transaction ->
-                        transaction.getTransactionType()
-                                == InventoryTransactionType.SHIPPED)
-                .findFirst()
-                .orElseThrow();
-
-        assertEquals(OrderStatus.SHIPPED, shippedOrder.getStatus());
-        assertEquals(OrderStatus.SHIPPED, persistedOrder.getStatus());
-
-        // Available inventory must remain 20 after shipment.
-        assertEquals(20, updatedProduct.getAvailableQuantity());
+        OrganizationInventoryTransaction shipmentTransaction =
+                supplierTransactions.stream()
+                        .filter(transaction ->
+                                transaction.getTransactionType()
+                                        == OrganizationInventoryTransactionType.SHIPPED)
+                        .findFirst()
+                        .orElseThrow();
 
         assertEquals(80, shipmentTransaction.getQuantity());
-        assertEquals(20, shipmentTransaction.getPreviousQuantity());
-        assertEquals(20, shipmentTransaction.getNewQuantity());
-        assertEquals(
+        assertEquals(100, shipmentTransaction.getPreviousOnHand());
+        assertEquals(20, shipmentTransaction.getNewOnHand());
+        assertEquals(80, shipmentTransaction.getPreviousReserved());
+        assertEquals(0, shipmentTransaction.getNewReserved());
+
+        // Deliver order: buyer receives 80 units at agreed unit price 100.0000.
+        PurchaseOrder deliveredOrder = purchaseOrderService.deliverOrder(
                 data.orderId(),
-                shipmentTransaction.getPurchaseOrder().getId()
+                data.buyerEmail()
         );
+
+        OrganizationInventory buyerInventory = organizationInventoryRepository
+                .findByOrganization_IdAndProduct_Id(
+                        data.buyerOrganizationId(),
+                        data.productId()
+                )
+                .orElseThrow();
+
+        assertEquals(OrderStatus.DELIVERED, deliveredOrder.getStatus());
+        assertEquals(80, buyerInventory.getOnHandQuantity());
+        assertEquals(0, buyerInventory.getReservedQuantity());
         assertEquals(
-                InventoryTransactionType.SHIPPED,
-                shipmentTransaction.getTransactionType()
+                new BigDecimal("100.0000"),
+                buyerInventory.getAverageUnitCost()
         );
+
+        List<OrganizationInventoryTransaction> buyerTransactions =
+                organizationInventoryTransactionRepository
+                        .findByOrganization_IdAndPurchaseOrder_IdOrderByCreatedAtDesc(
+                                data.buyerOrganizationId(),
+                                data.orderId()
+                        );
+
+        assertEquals(1, buyerTransactions.size());
+        assertEquals(
+                OrganizationInventoryTransactionType.GRN_ACCEPTED,
+                buyerTransactions.get(0).getTransactionType()
+        );
+        assertEquals(80, buyerTransactions.get(0).getQuantity());
     }
 
     @Test
-    void cancelConfirmedOrder_shouldReleaseInventoryAndPersistCancelledStatus() {
+    void cancelConfirmedOrder_shouldReleaseReservedInventoryAndPersistCancelledStatus() {
 
         TestData data = createTestData(100);
 
-        // Confirm order: inventory 100 -> 20.
         purchaseOrderService.confirmOrder(
                 data.orderId(),
                 data.supplierEmail()
         );
 
-        // Cancel order as the buyer: inventory 20 -> 100.
         PurchaseOrder cancelledOrder =
                 purchaseOrderService.cancelOrder(
                         data.orderId(),
                         data.buyerEmail()
                 );
 
-        Product updatedProduct = productRepository
-                .findById(data.productId())
+        OrganizationInventory supplierInventory = organizationInventoryRepository
+                .findByOrganization_IdAndProduct_Id(
+                        data.supplierOrganizationId(),
+                        data.productId()
+                )
                 .orElseThrow();
 
         PurchaseOrder persistedOrder = purchaseOrderRepository
@@ -390,7 +422,8 @@ class PurchaseOrderServiceIntegrationTest {
 
         assertEquals(OrderStatus.CANCELLED, cancelledOrder.getStatus());
         assertEquals(OrderStatus.CANCELLED, persistedOrder.getStatus());
-        assertEquals(100, updatedProduct.getAvailableQuantity());
+        assertEquals(100, supplierInventory.getOnHandQuantity());
+        assertEquals(0, supplierInventory.getReservedQuantity());
     }
 
     @Test
@@ -407,8 +440,11 @@ class PurchaseOrderServiceIntegrationTest {
                         )
                 );
 
-        Product product = productRepository
-                .findById(data.productId())
+        OrganizationInventory supplierInventory = organizationInventoryRepository
+                .findByOrganization_IdAndProduct_Id(
+                        data.supplierOrganizationId(),
+                        data.productId()
+                )
                 .orElseThrow();
 
         PurchaseOrder order = purchaseOrderRepository
@@ -416,7 +452,8 @@ class PurchaseOrderServiceIntegrationTest {
                 .orElseThrow();
 
         assertEquals(409, exception.getStatusCode().value());
-        assertEquals(50, product.getAvailableQuantity());
+        assertEquals(50, supplierInventory.getOnHandQuantity());
+        assertEquals(0, supplierInventory.getReservedQuantity());
         assertEquals(OrderStatus.CREATED, order.getStatus());
     }
 
@@ -425,13 +462,11 @@ class PurchaseOrderServiceIntegrationTest {
 
         TestData data = createTestData(100);
 
-        // Confirm order.
         purchaseOrderService.confirmOrder(
                 data.orderId(),
                 data.supplierEmail()
         );
 
-        // Reject purchase-order updates deliberately.
         jdbcTemplate.execute("""
                 CREATE TRIGGER test_fail_shipment_order_update
                 BEFORE UPDATE ON purchase_orders
@@ -455,28 +490,32 @@ class PurchaseOrderServiceIntegrationTest {
             );
         }
 
-        Product product = productRepository
-                .findById(data.productId())
+        OrganizationInventory supplierInventory = organizationInventoryRepository
+                .findByOrganization_IdAndProduct_Id(
+                        data.supplierOrganizationId(),
+                        data.productId()
+                )
                 .orElseThrow();
 
         PurchaseOrder order = purchaseOrderRepository
                 .findById(data.orderId())
                 .orElseThrow();
 
-        List<InventoryTransaction> transactions =
-                inventoryTransactionRepository
-                        .findByPurchaseOrder_IdOrderByCreatedAtDesc(
+        List<OrganizationInventoryTransaction> transactions =
+                organizationInventoryTransactionRepository
+                        .findByOrganization_IdAndPurchaseOrder_IdOrderByCreatedAtDesc(
+                                data.supplierOrganizationId(),
                                 data.orderId()
                         );
 
         assertEquals(OrderStatus.CONFIRMED, order.getStatus());
-        assertEquals(20, product.getAvailableQuantity());
+        assertEquals(100, supplierInventory.getOnHandQuantity());
+        assertEquals(80, supplierInventory.getReservedQuantity());
 
-        // Shipment transaction must be rolled back.
         assertTrue(
                 transactions.stream().noneMatch(transaction ->
                         transaction.getTransactionType()
-                                == InventoryTransactionType.SHIPPED)
+                                == OrganizationInventoryTransactionType.SHIPPED)
         );
     }
 
@@ -485,13 +524,11 @@ class PurchaseOrderServiceIntegrationTest {
 
         TestData data = createTestData(100);
 
-        // Confirm order.
         purchaseOrderService.confirmOrder(
                 data.orderId(),
                 data.supplierEmail()
         );
 
-        // Reject purchase-order updates deliberately.
         jdbcTemplate.execute("""
                 CREATE TRIGGER test_fail_order_update
                 BEFORE UPDATE ON purchase_orders
@@ -515,16 +552,19 @@ class PurchaseOrderServiceIntegrationTest {
             );
         }
 
-        // Verify that the complete transaction was rolled back.
-        Product product = productRepository
-                .findById(data.productId())
+        OrganizationInventory supplierInventory = organizationInventoryRepository
+                .findByOrganization_IdAndProduct_Id(
+                        data.supplierOrganizationId(),
+                        data.productId()
+                )
                 .orElseThrow();
 
         PurchaseOrder order = purchaseOrderRepository
                 .findById(data.orderId())
                 .orElseThrow();
 
-        assertEquals(20, product.getAvailableQuantity());
+        assertEquals(100, supplierInventory.getOnHandQuantity());
+        assertEquals(80, supplierInventory.getReservedQuantity());
         assertEquals(OrderStatus.CONFIRMED, order.getStatus());
     }
 }

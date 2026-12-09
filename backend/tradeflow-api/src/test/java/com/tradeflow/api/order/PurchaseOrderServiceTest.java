@@ -1,6 +1,6 @@
 package com.tradeflow.api.order;
 
-import com.tradeflow.api.inventory.InventoryService;
+import com.tradeflow.api.inventory.OrganizationInventoryService;
 import com.tradeflow.api.organization.Organization;
 import com.tradeflow.api.organization.OrganizationCapability;
 import com.tradeflow.api.product.Product;
@@ -50,7 +50,7 @@ class PurchaseOrderServiceTest {
     private MembershipAuthorizationService membershipAuthorizationService;
 
     @Mock
-    private InventoryService inventoryService;
+    private OrganizationInventoryService inventoryService;
 
     @InjectMocks
     private PurchaseOrderService purchaseOrderService;
@@ -201,6 +201,7 @@ class PurchaseOrderServiceTest {
         assertSame(order, result);
 
         verify(inventoryService).reserveForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 supplierUser,
@@ -211,6 +212,7 @@ class PurchaseOrderServiceTest {
         verify(purchaseOrderRepository).save(order);
 
         verify(inventoryService, never()).releaseForOrder(
+                anyLong(),
                 anyLong(),
                 anyInt(),
                 any(User.class),
@@ -230,6 +232,7 @@ class PurchaseOrderServiceTest {
                 HttpStatus.CONFLICT,
                 "Insufficient inventory for this order"
         )).when(inventoryService).reserveForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 supplierUser,
@@ -247,6 +250,7 @@ class PurchaseOrderServiceTest {
         assertEquals(409, exception.getStatusCode().value());
 
         verify(inventoryService).reserveForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 supplierUser,
@@ -280,6 +284,7 @@ class PurchaseOrderServiceTest {
 
         verify(inventoryService, never()).reserveForOrder(
                 anyLong(),
+                anyLong(),
                 anyInt(),
                 any(User.class),
                 any(PurchaseOrder.class)
@@ -308,6 +313,7 @@ class PurchaseOrderServiceTest {
 
         verify(inventoryService, never()).reserveForOrder(
                 anyLong(),
+                anyLong(),
                 anyInt(),
                 any(User.class),
                 any(PurchaseOrder.class)
@@ -335,6 +341,7 @@ class PurchaseOrderServiceTest {
         assertEquals(409, exception.getStatusCode().value());
 
         verify(inventoryService, never()).reserveForOrder(
+                anyLong(),
                 anyLong(),
                 anyInt(),
                 any(User.class),
@@ -424,6 +431,7 @@ class PurchaseOrderServiceTest {
         verify(order).ship();
 
         verify(inventoryService).recordShipmentForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 supplierUser,
@@ -528,6 +536,7 @@ class PurchaseOrderServiceTest {
         doThrow(new RuntimeException("Inventory recording failed"))
                 .when(inventoryService)
                 .recordShipmentForOrder(
+                        SUPPLIER_ORG_ID,
                         PRODUCT_ID,
                         5,
                         supplierUser,
@@ -545,6 +554,7 @@ class PurchaseOrderServiceTest {
         verify(order).ship();
 
         verify(inventoryService).recordShipmentForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 supplierUser,
@@ -565,6 +575,7 @@ class PurchaseOrderServiceTest {
         configureOrder(OrderStatus.CONFIRMED, 5);
         configureProductRelationship();
         configureBuyerAuthorization();
+        configureSupplierAuthorization();
         authorizeBuyer();
 
         when(purchaseOrderRepository.save(order))
@@ -580,6 +591,7 @@ class PurchaseOrderServiceTest {
         verify(order).cancel();
 
         verify(inventoryService).releaseForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 buyer,
@@ -614,6 +626,7 @@ class PurchaseOrderServiceTest {
         verify(order).cancel();
 
         verify(inventoryService, never()).releaseForOrder(
+                anyLong(),
                 anyLong(),
                 anyInt(),
                 any(User.class),
@@ -652,6 +665,7 @@ class PurchaseOrderServiceTest {
         verify(order).cancel();
 
         verify(inventoryService, never()).releaseForOrder(
+                anyLong(),
                 anyLong(),
                 anyInt(),
                 any(User.class),
@@ -719,12 +733,14 @@ class PurchaseOrderServiceTest {
         configureOrder(OrderStatus.CONFIRMED, 5);
         configureProductRelationship();
         configureBuyerAuthorization();
+        configureSupplierAuthorization();
         authorizeBuyer();
 
         doThrow(new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Inventory release failed"
         )).when(inventoryService).releaseForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 buyer,
@@ -744,6 +760,7 @@ class PurchaseOrderServiceTest {
         verify(order).cancel();
 
         verify(inventoryService).releaseForOrder(
+                SUPPLIER_ORG_ID,
                 PRODUCT_ID,
                 5,
                 buyer,
@@ -751,5 +768,45 @@ class PurchaseOrderServiceTest {
         );
 
         verify(purchaseOrderRepository, never()).save(any());
+    }
+
+    // --------------------------------------------------
+    // Deliver order (GRN acceptance) tests
+    // --------------------------------------------------
+
+    @Test
+    void deliverOrder_shouldRecordGoodsReceivedAndDeliverOrder() {
+        authenticateBuyer();
+
+        when(purchaseOrderRepository.findByIdForUpdate(ORDER_ID))
+                .thenReturn(Optional.of(order));
+
+        when(order.getOrderedQuantity()).thenReturn(5);
+        when(order.getAgreedUnitPrice()).thenReturn(new java.math.BigDecimal("120.00"));
+
+        configureProductRelationship();
+        configureBuyerAuthorization();
+        authorizeBuyer();
+
+        when(purchaseOrderRepository.save(order))
+                .thenReturn(order);
+
+        PurchaseOrder result = purchaseOrderService.deliverOrder(
+                ORDER_ID,
+                BUYER_EMAIL
+        );
+
+        assertSame(order, result);
+
+        verify(order).deliver();
+        verify(inventoryService).recordGoodsReceivedForOrder(
+                BUYER_ORG_ID,
+                PRODUCT_ID,
+                5,
+                new java.math.BigDecimal("120.00"),
+                buyer,
+                order
+        );
+        verify(purchaseOrderRepository).save(order);
     }
 }
