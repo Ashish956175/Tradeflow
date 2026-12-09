@@ -229,6 +229,22 @@ public class MembershipAuthorizationService {
         );
     }
 
+    public boolean hasOrganizationCapability(
+            String email,
+            Long organizationId,
+            OrganizationCapability capability
+    ) {
+        try {
+            requireOrganizationCapability(email, organizationId, capability);
+            return true;
+        } catch (ResponseStatusException exception) {
+            if (exception.getStatusCode() == HttpStatus.FORBIDDEN) {
+                return false;
+            }
+            throw exception;
+        }
+    }
+
     public OrganizationMembership requireMembershipRole(
             String email,
             Long organizationId,

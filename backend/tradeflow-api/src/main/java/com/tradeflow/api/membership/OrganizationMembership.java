@@ -92,4 +92,19 @@ public class OrganizationMembership {
     public LocalDateTime getJoinedAt() {
         return joinedAt;
     }
+
+    public void activate() {
+        this.status = MembershipStatus.ACTIVE;
+        if (this.joinedAt == null) {
+            this.joinedAt = LocalDateTime.now();
+        }
+    }
+
+    public void suspend() {
+        this.status = MembershipStatus.SUSPENDED;
+    }
+
+    public void changeRole(MembershipRole membershipRole) {
+        this.membershipRole = membershipRole;
+    }
 }

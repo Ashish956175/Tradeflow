@@ -13,6 +13,10 @@ public interface OrganizationMembershipRepository
             Long organizationId
     );
 
+    List<OrganizationMembership> findByUserId(Long userId);
+
+    List<OrganizationMembership> findByOrganizationId(Long organizationId);
+
     List<OrganizationMembership> findByUserIdAndStatus(
             Long userId,
             MembershipStatus status

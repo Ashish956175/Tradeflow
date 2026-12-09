@@ -4,6 +4,7 @@ import com.tradeflow.api.user.User;
 import com.tradeflow.api.user.UserRepository;
 import com.tradeflow.api.user.UserRole;
 
+import com.tradeflow.api.membership.MembershipCapabilityRepository;
 import com.tradeflow.api.membership.MembershipRole;
 import com.tradeflow.api.membership.MembershipStatus;
 import com.tradeflow.api.membership.OrganizationMembership;
@@ -48,6 +49,9 @@ class OrganizationServiceTest {
 
     @Mock
     private OrganizationMembershipRepository organizationMembershipRepository;
+
+    @Mock
+    private MembershipCapabilityRepository membershipCapabilityRepository;
 
     @InjectMocks
     private OrganizationService organizationService;
@@ -985,5 +989,90 @@ class OrganizationServiceTest {
         );
 
         verify(organizationRepository, never()).findById(any());
+    }
+
+    @Test
+    void getMyOrganizations_shouldReturnActiveOrganizationsAndCapabilities() {
+        authenticate(buyer);
+
+        Organization org = createOrganization(10L, "Buyer Org", "buyer-org@example.com");
+        OrganizationMembership membership = new OrganizationMembership(
+                buyer, org, MembershipRole.OWNER, MembershipStatus.ACTIVE, java.time.LocalDateTime.now()
+        );
+        setEntityId(membership, 100L);
+
+        when(organizationMembershipRepository.findByUserIdAndStatus(1L, MembershipStatus.ACTIVE))
+                .thenReturn(List.of(membership));
+        when(organizationCapabilityRepository.findByOrganizationId(10L))
+                .thenReturn(List.of(new OrganizationCapabilityEntity(org, OrganizationCapability.BUYER)));
+
+        List<OrganizationSummaryResponse> result =
+                organizationService.getMyOrganizations(buyer.getEmail());
+
+        assertEquals(1, result.size());
+        assertEquals(10L, result.get(0).organizationId());
+        assertEquals(Set.of(OrganizationCapability.BUYER), result.get(0).memberCapabilities());
+    }
+
+    @Test
+    void updateOrganizationCapability_shouldRejectDisablingLastCapability() {
+        authenticate(buyer);
+
+        Organization org = createOrganization(10L, "Buyer Org", "buyer-org@example.com");
+        OrganizationMembership membership = new OrganizationMembership(
+                buyer, org, MembershipRole.OWNER, MembershipStatus.ACTIVE, java.time.LocalDateTime.now()
+        );
+
+        when(organizationRepository.findById(10L)).thenReturn(Optional.of(org));
+        when(organizationMembershipRepository.findByUserIdAndOrganizationId(1L, 10L))
+                .thenReturn(Optional.of(membership));
+        when(organizationCapabilityRepository.findByOrganizationId(10L))
+                .thenReturn(List.of(new OrganizationCapabilityEntity(org, OrganizationCapability.BUYER)));
+
+        assertStatus(
+                HttpStatus.CONFLICT,
+                () -> organizationService.updateOrganizationCapability(
+                        10L,
+                        new OrganizationCapabilityUpdateRequest(
+                                OrganizationCapability.BUYER,
+                                OrganizationCapabilityAction.DISABLED,
+                                "Remove last"
+                        ),
+                        buyer.getEmail()
+                )
+        );
+    }
+
+    @Test
+    void updateOrganizationCapability_asOwner_shouldEnableCapabilityAndRecordAudit() {
+        authenticate(buyer);
+
+        Organization org = createOrganization(10L, "Buyer Org", "buyer-org@example.com");
+        OrganizationMembership membership = new OrganizationMembership(
+                buyer, org, MembershipRole.OWNER, MembershipStatus.ACTIVE, java.time.LocalDateTime.now()
+        );
+
+        when(organizationRepository.findById(10L)).thenReturn(Optional.of(org));
+        when(organizationMembershipRepository.findByUserIdAndOrganizationId(1L, 10L))
+                .thenReturn(Optional.of(membership));
+        when(organizationCapabilityRepository.findByOrganizationId(10L))
+                .thenReturn(List.of(new OrganizationCapabilityEntity(org, OrganizationCapability.BUYER)))
+                .thenReturn(List.of(
+                        new OrganizationCapabilityEntity(org, OrganizationCapability.BUYER),
+                        new OrganizationCapabilityEntity(org, OrganizationCapability.SUPPLIER)
+                ));
+
+        Set<OrganizationCapability> updated = organizationService.updateOrganizationCapability(
+                10L,
+                new OrganizationCapabilityUpdateRequest(
+                        OrganizationCapability.SUPPLIER,
+                        OrganizationCapabilityAction.ENABLED,
+                        "Expanding to sell"
+                ),
+                buyer.getEmail()
+        );
+
+        assertEquals(Set.of(OrganizationCapability.BUYER, OrganizationCapability.SUPPLIER), updated);
+        verify(organizationCapabilityAuditRepository).save(any(OrganizationCapabilityAudit.class));
     }
 }
