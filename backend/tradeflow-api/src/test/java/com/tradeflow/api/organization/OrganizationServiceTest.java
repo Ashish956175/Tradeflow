@@ -337,8 +337,6 @@ class OrganizationServiceTest {
         assertEquals(MembershipStatus.ACTIVE, membership.getStatus());
         assertNotNull(membership.getJoinedAt());
 
-        // Onboarding must not modify or save the legacy association.
-        assertNull(buyer.getOrganization());
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -410,7 +408,6 @@ class OrganizationServiceTest {
         assertEquals(MembershipStatus.ACTIVE, membership.getStatus());
         assertNotNull(membership.getJoinedAt());
 
-        assertNull(supplier.getOrganization());
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -487,7 +484,6 @@ class OrganizationServiceTest {
         assertEquals(MembershipStatus.ACTIVE, membership.getStatus());
         assertNotNull(membership.getJoinedAt());
 
-        assertNull(buyer.getOrganization());
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -495,13 +491,6 @@ class OrganizationServiceTest {
     void onboardOrganization_shouldAllowSameUserToOnboardMultipleOrganizations() {
         authenticate(buyer);
 
-        Organization legacyOrganization = createOrganization(
-                5L,
-                "Legacy Organization",
-                "legacy@example.com"
-        );
-
-        buyer.setOrganization(legacyOrganization);
 
         when(organizationRepository.existsByBusinessEmail(any(String.class)))
                 .thenReturn(false);
@@ -568,8 +557,6 @@ class OrganizationServiceTest {
                         .collect(java.util.stream.Collectors.toSet())
         );
 
-        // Existing legacy association must not be overwritten.
-        assertSame(legacyOrganization, buyer.getOrganization());
 
         verify(userRepository, never()).save(any(User.class));
     }
