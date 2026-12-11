@@ -76,10 +76,39 @@ class ApiClient {
   Future<dynamic> post(
     String path, {
     Object? body,
+    Map<String, String>? queryParams,
     bool includeOrganization = false,
   }) async {
     final response = await _httpClient.post(
-      _buildUri(path),
+      _buildUri(path, queryParams),
+      headers: _buildHeaders(includeOrganization: includeOrganization),
+      body: body == null ? null : jsonEncode(body),
+    );
+    return _decodeResponse(response);
+  }
+
+  Future<dynamic> patch(
+    String path, {
+    Object? body,
+    Map<String, String>? queryParams,
+    bool includeOrganization = false,
+  }) async {
+    final response = await _httpClient.patch(
+      _buildUri(path, queryParams),
+      headers: _buildHeaders(includeOrganization: includeOrganization),
+      body: body == null ? null : jsonEncode(body),
+    );
+    return _decodeResponse(response);
+  }
+
+  Future<dynamic> put(
+    String path, {
+    Object? body,
+    Map<String, String>? queryParams,
+    bool includeOrganization = false,
+  }) async {
+    final response = await _httpClient.put(
+      _buildUri(path, queryParams),
       headers: _buildHeaders(includeOrganization: includeOrganization),
       body: body == null ? null : jsonEncode(body),
     );

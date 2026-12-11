@@ -395,3 +395,238 @@ class CopilotAnswer {
     );
   }
 }
+
+class InventoryTransactionItem {
+  const InventoryTransactionItem({
+    required this.id,
+    required this.productId,
+    required this.productName,
+    required this.productSku,
+    required this.transactionType,
+    required this.quantity,
+    required this.previousOnHandQuantity,
+    required this.newOnHandQuantity,
+    required this.unitCost,
+    required this.totalCost,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int productId;
+  final String productName;
+  final String productSku;
+  final String transactionType;
+  final int quantity;
+  final int previousOnHandQuantity;
+  final int newOnHandQuantity;
+  final double unitCost;
+  final double totalCost;
+  final String reason;
+  final String createdAt;
+
+  factory InventoryTransactionItem.fromJson(Map<String, dynamic> json) {
+    return InventoryTransactionItem(
+      id: (json['id'] as num).toInt(),
+      productId: (json['productId'] as num? ?? 0).toInt(),
+      productName: json['productName'] as String? ?? '',
+      productSku: json['productSku'] as String? ?? '',
+      transactionType: json['transactionType'] as String? ?? '',
+      quantity: (json['quantity'] as num? ?? 0).toInt(),
+      previousOnHandQuantity:
+          (json['previousOnHandQuantity'] as num? ?? 0).toInt(),
+      newOnHandQuantity: (json['newOnHandQuantity'] as num? ?? 0).toInt(),
+      unitCost: (json['unitCost'] as num? ?? 0).toDouble(),
+      totalCost: (json['totalCost'] as num? ?? 0).toDouble(),
+      reason: json['reason'] as String? ?? '',
+      createdAt: json['createdAt'] as String? ?? '',
+    );
+  }
+}
+
+class SupplierItem {
+  const SupplierItem({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.phone,
+    required this.address,
+  });
+
+  final int id;
+  final String name;
+  final String email;
+  final String? phone;
+  final String? address;
+
+  factory SupplierItem.fromJson(Map<String, dynamic> json) {
+    return SupplierItem(
+      id: (json['id'] as num).toInt(),
+      name: json['name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      phone: json['phone'] as String?,
+      address: json['address'] as String?,
+    );
+  }
+}
+
+class RelationshipItem {
+  const RelationshipItem({
+    required this.id,
+    required this.status,
+    required this.buyerOrganizationName,
+    required this.supplierId,
+    required this.supplierName,
+  });
+
+  final int id;
+  final String status;
+  final String buyerOrganizationName;
+  final int supplierId;
+  final String supplierName;
+
+  factory RelationshipItem.fromJson(Map<String, dynamic> json) {
+    final buyerOrg = json['buyerOrganization'] as Map<String, dynamic>?;
+    final supplier = json['supplier'] as Map<String, dynamic>?;
+    return RelationshipItem(
+      id: (json['id'] as num).toInt(),
+      status: json['status'] as String? ?? '',
+      buyerOrganizationName: buyerOrg?['name'] as String? ?? 'Buyer Org',
+      supplierId: (supplier?['id'] as num? ?? 0).toInt(),
+      supplierName: supplier?['name'] as String? ?? 'Supplier',
+    );
+  }
+}
+
+class PaymentItem {
+  const PaymentItem({
+    required this.id,
+    required this.purchaseOrderId,
+    required this.amount,
+    required this.status,
+    required this.paymentMethod,
+    required this.transactionReference,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int purchaseOrderId;
+  final double amount;
+  final String status;
+  final String paymentMethod;
+  final String? transactionReference;
+  final String createdAt;
+
+  factory PaymentItem.fromJson(Map<String, dynamic> json) {
+    return PaymentItem(
+      id: (json['id'] as num).toInt(),
+      purchaseOrderId: (json['purchaseOrderId'] as num? ?? 0).toInt(),
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+      status: json['status'] as String? ?? '',
+      paymentMethod: json['paymentMethod'] as String? ?? '',
+      transactionReference: json['transactionReference'] as String?,
+      createdAt: json['createdAt'] as String? ?? '',
+    );
+  }
+}
+
+class RefundItem {
+  const RefundItem({
+    required this.id,
+    required this.paymentId,
+    required this.amount,
+    required this.reason,
+    required this.status,
+    required this.failureReason,
+  });
+
+  final int id;
+  final int paymentId;
+  final double amount;
+  final String reason;
+  final String status;
+  final String? failureReason;
+
+  factory RefundItem.fromJson(Map<String, dynamic> json) {
+    return RefundItem(
+      id: (json['id'] as num).toInt(),
+      paymentId: (json['paymentId'] as num? ?? 0).toInt(),
+      amount: (json['amount'] as num? ?? 0).toDouble(),
+      reason: json['reason'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      failureReason: json['failureReason'] as String?,
+    );
+  }
+}
+
+class ShipmentItem {
+  const ShipmentItem({
+    required this.id,
+    required this.trackingNumber,
+    required this.carrierName,
+    required this.deliveryAddress,
+    required this.status,
+    required this.estimatedDeliveryDate,
+    required this.actualDeliveryDate,
+  });
+
+  final int id;
+  final String? trackingNumber;
+  final String? carrierName;
+  final String deliveryAddress;
+  final String status;
+  final String? estimatedDeliveryDate;
+  final String? actualDeliveryDate;
+
+  factory ShipmentItem.fromJson(Map<String, dynamic> json) {
+    return ShipmentItem(
+      id: (json['id'] as num).toInt(),
+      trackingNumber: json['trackingNumber'] as String?,
+      carrierName: json['carrierName'] as String?,
+      deliveryAddress: json['deliveryAddress'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      estimatedDeliveryDate: json['estimatedDeliveryDate'] as String?,
+      actualDeliveryDate: json['actualDeliveryDate'] as String?,
+    );
+  }
+}
+
+class MembershipItem {
+  const MembershipItem({
+    required this.membershipId,
+    required this.organizationId,
+    required this.organizationName,
+    required this.userId,
+    required this.userName,
+    required this.userEmail,
+    required this.membershipRole,
+    required this.status,
+    required this.capabilities,
+  });
+
+  final int membershipId;
+  final int organizationId;
+  final String organizationName;
+  final int userId;
+  final String userName;
+  final String userEmail;
+  final String membershipRole;
+  final String status;
+  final List<String> capabilities;
+
+  factory MembershipItem.fromJson(Map<String, dynamic> json) {
+    return MembershipItem(
+      membershipId: (json['membershipId'] as num).toInt(),
+      organizationId: (json['organizationId'] as num? ?? 0).toInt(),
+      organizationName: json['organizationName'] as String? ?? '',
+      userId: (json['userId'] as num? ?? 0).toInt(),
+      userName: json['userName'] as String? ?? '',
+      userEmail: json['userEmail'] as String? ?? '',
+      membershipRole: json['membershipRole'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      capabilities: (json['capabilities'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+    );
+  }
+}
