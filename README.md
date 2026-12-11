@@ -28,7 +28,7 @@ This project is being developed as a practical engineering journey to strengthen
 
 Rather than focusing only on basic CRUD operations, the goal is to implement real business workflows and understand the engineering decisions behind them.
 
-> **Current focus:** Spring Boot backend workflows, multi-organization inventory, and Docker/CI are implemented and tested; next up are Spring AI Copilot integration and the Flutter frontend.
+> **Current focus:** Spring Boot backend workflows, multi-organization inventory, Spring AI Copilot (Quotation Analyzer & Tool-Calling), and Docker/CI are implemented and tested; next up is the Flutter frontend.
 
 ---
 
@@ -87,7 +87,7 @@ The following technologies represent the planned stack. Their implementation sta
 | ---------------------- | --------------------------------- | ----------- | ---------------------------------------------------- |
 | Programming language   | Java 17                           | Implemented | Backend business logic                               |
 | Backend framework      | Spring Boot 4.1.1                 | Implemented | REST APIs and application architecture               |
-| AI integration         | Spring AI                         | Planned     | LLM integration, tool calling, and RAG               |
+| AI integration         | Spring AI 2.0.0                   | Implemented | Structured quotation analysis & tool-calling Copilot |
 | Frontend               | Flutter                           | Planned     | Responsive web application and future mobile support |
 | Database               | MySQL 8                           | Implemented | Persistent business data                             |
 | Schema migrations      | Flyway (`V1`–`V10`)               | Implemented | Versioned database schema evolution                  |
@@ -365,7 +365,14 @@ Explore natural-language explanations of verified inventory and procurement anal
 * Consequential operations require explicit authorization and appropriate user confirmation.
 * Model failures, latency, and usage costs will be considered during implementation.
 
-**Status:** Planned.
+**Status:** In progress (Quotation Analyzer & Tool-Calling Copilot implemented; RAG remains planned).
+
+Implemented functionality:
+
+* AI Quotation Analyzer (`POST /api/v1/ai/quotations/procurement-request/{id}/analyze`) combining deterministic `QuotationComparisonResponse` facts with structured `QuotationAnalysisAiDraft` insights, hallucinated-ID sanitization, and advisory disclaimers.
+* Organization-scoped Procurement Copilot (`POST /api/v1/ai/copilot/ask`) using read-only `@Tool` methods bound to `ToolContext` (`authenticatedEmail`, `organizationId`).
+* Graceful `503 SERVICE_UNAVAILABLE` handling when `SPRING_AI_MODEL_CHAT=none` or `AI_API_KEY` is unset.
+* *Planned:* Document ingestion & Retrieval-Augmented Generation (RAG).
 
 ### 8. Testing and Quality Engineering
 
@@ -390,7 +397,7 @@ Test isolation, mocking, integration testing, regression prevention, test data m
 
 Implemented work:
 
-* 432 automated backend tests across unit tests (`*ServiceTest`), `@WebMvcTest` controller security/validation tests, and MySQL 8 `@Testcontainers` integration tests (Flyway migrations, transactional rollback, concurrency locking, and aggregation queries).
+* 443 automated backend tests across unit tests (`*ServiceTest`), `@WebMvcTest` controller security/validation tests, and MySQL 8 `@Testcontainers` integration tests (Flyway migrations, transactional rollback, concurrency locking, and aggregation queries).
 * *Planned:* Flutter widget/integration tests and Spring AI retrieval/response evaluation.
 
 ### 9. Docker and Deployment
@@ -506,9 +513,9 @@ This repository represents an ongoing engineering and learning project. Features
 | RFQ and quotation comparison workflows   | Completed   |
 | Purchase orders, payments, and shipments | Completed   |
 | Organization-owned inventory & snapshots | Completed   |
-| Backend automated testing (432 tests)    | Completed   |
+| Backend automated testing (443 tests)    | Completed   |
 | Docker and GitHub Actions CI             | Completed   |
-| Spring AI integration                    | Planned     |
+| Spring AI integration (Copilot & Analyzer) | In progress |
 | Flutter integration                      | Planned     |
 | AWS deployment and Terraform             | Planned     |
 | Production-readiness improvements        | In progress |
@@ -521,20 +528,21 @@ Update this table as the repository evolves so visitors can distinguish complete
 
 This section will be updated regularly to show what I am working on now.
 
-**Current focus:** Backend procurement, membership, and organization-inventory workflows are containerized and covered by CI; preparing for Spring AI Copilot integration and the Flutter client.
+**Current focus:** Backend procurement, membership, organization-inventory, and Spring AI Copilot workflows are containerized and covered by CI; preparing to scaffold the Flutter client.
 
 **Completed highlights:**
 
 * Defined versioned MySQL schema with Flyway (`V1`–`V10`) and Hibernate validation.
 * Implemented multi-organization onboarding, capability audit, and membership RBAC (`MembershipAuthorizationService`).
 * Built end-to-end RFQ -> quotation comparison -> purchase order -> payment/refund -> shipment -> organization inventory & GRN workflows.
-* Added 432 unit, WebMvc, and MySQL Testcontainers tests.
+* Added Spring AI 2.0.0 Quotation Analyzer & read-only Tool-Calling Copilot (`com.tradeflow.api.ai`).
+* Added 443 unit, WebMvc, and MySQL Testcontainers tests.
 * Configured multi-stage `Dockerfile`, `docker-compose.yml`, and GitHub Actions CI.
 
 **Next milestones:**
 
-* Add Spring AI Copilot (structured quotation analysis and authorized tool-calling).
 * Scaffold the Flutter web/mobile application against the OpenAPI contract.
+* Add Spring AI RAG over supplier documents and product specs.
 * Provision cloud deployment via Terraform on AWS.
 
 > Progress should be reflected through actual commits, working code, API tests, and updated documentation.
