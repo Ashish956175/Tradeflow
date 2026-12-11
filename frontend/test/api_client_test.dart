@@ -15,7 +15,7 @@ void main() {
         captured = request;
         return http.Response(
           jsonEncode({
-            'userId': 1,
+            'id': 1,
             'fullName': 'Test Buyer',
             'email': 'buyer@example.com',
             'role': 'BUYER',
@@ -37,6 +37,7 @@ void main() {
 
       expect(captured.url.path, '/api/v1/auth/login');
       expect(captured.headers.containsKey('X-Organization-Id'), isFalse);
+      expect(session.userId, 1);
       expect(session.accessToken, 'jwt-token');
       expect(session.role, 'BUYER');
     });

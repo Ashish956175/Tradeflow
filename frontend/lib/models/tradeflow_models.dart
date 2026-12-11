@@ -17,7 +17,7 @@ class AuthSession {
 
   factory AuthSession.fromJson(Map<String, dynamic> json) {
     return AuthSession(
-      userId: (json['userId'] as num).toInt(),
+      userId: ((json['id'] ?? json['userId']) as num? ?? 0).toInt(),
       fullName: json['fullName'] as String? ?? '',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? '',
