@@ -28,7 +28,7 @@ This project is being developed as a practical engineering journey to strengthen
 
 Rather than focusing only on basic CRUD operations, the goal is to implement real business workflows and understand the engineering decisions behind them.
 
-> **Current focus:** Spring Boot backend workflows, multi-organization inventory, Spring AI Copilot (Quotation Analyzer & Tool-Calling), and Docker/CI are implemented and tested; next up is the Flutter frontend.
+> **Current focus:** Spring Boot backend workflows, multi-organization inventory, Spring AI Copilot, Docker/CI, and the Flutter web/mobile frontend scaffold are implemented and tested.
 
 ---
 
@@ -88,7 +88,7 @@ The following technologies represent the planned stack. Their implementation sta
 | Programming language   | Java 17                           | Implemented | Backend business logic                               |
 | Backend framework      | Spring Boot 4.1.1                 | Implemented | REST APIs and application architecture               |
 | AI integration         | Spring AI 2.0.0                   | Implemented | Structured quotation analysis & tool-calling Copilot |
-| Frontend               | Flutter                           | Planned     | Responsive web application and future mobile support |
+| Frontend               | Flutter                           | In progress | Responsive web & mobile client (`frontend/`)         |
 | Database               | MySQL 8                           | Implemented | Persistent business data                             |
 | Schema migrations      | Flyway (`V1`–`V10`)               | Implemented | Versioned database schema evolution                  |
 | ORM                    | Spring Data JPA / Hibernate       | Implemented | Database access and entity relationships             |
@@ -398,7 +398,8 @@ Test isolation, mocking, integration testing, regression prevention, test data m
 Implemented work:
 
 * 443 automated backend tests across unit tests (`*ServiceTest`), `@WebMvcTest` controller security/validation tests, and MySQL 8 `@Testcontainers` integration tests (Flyway migrations, transactional rollback, concurrency locking, and aggregation queries).
-* *Planned:* Flutter widget/integration tests and Spring AI retrieval/response evaluation.
+* Flutter unit and widget tests (`flutter test` and `flutter analyze` in `frontend/`).
+* *Planned:* Spring AI retrieval/response evaluation and end-to-end UI integration tests.
 
 ### 9. Docker and Deployment
 
@@ -516,7 +517,7 @@ This repository represents an ongoing engineering and learning project. Features
 | Backend automated testing (443 tests)    | Completed   |
 | Docker and GitHub Actions CI             | Completed   |
 | Spring AI integration (Copilot & Analyzer) | In progress |
-| Flutter integration                      | Planned     |
+| Flutter integration                      | In progress |
 | AWS deployment and Terraform             | Planned     |
 | Production-readiness improvements        | In progress |
 
@@ -528,7 +529,7 @@ Update this table as the repository evolves so visitors can distinguish complete
 
 This section will be updated regularly to show what I am working on now.
 
-**Current focus:** Backend procurement, membership, organization-inventory, and Spring AI Copilot workflows are containerized and covered by CI; preparing to scaffold the Flutter client.
+**Current focus:** Full-stack foundation complete across Spring Boot, MySQL/Flyway, Spring AI Copilot, Docker/CI, and the Flutter client (`frontend/`).
 
 **Completed highlights:**
 
@@ -536,12 +537,12 @@ This section will be updated regularly to show what I am working on now.
 * Implemented multi-organization onboarding, capability audit, and membership RBAC (`MembershipAuthorizationService`).
 * Built end-to-end RFQ -> quotation comparison -> purchase order -> payment/refund -> shipment -> organization inventory & GRN workflows.
 * Added Spring AI 2.0.0 Quotation Analyzer & read-only Tool-Calling Copilot (`com.tradeflow.api.ai`).
-* Added 443 unit, WebMvc, and MySQL Testcontainers tests.
-* Configured multi-stage `Dockerfile`, `docker-compose.yml`, and GitHub Actions CI.
+* Scaffolded responsive Flutter app (`frontend/`) with auth, org onboarding, org switcher, inventory, products, RFQs + AI analysis, orders, and AI Copilot.
+* Added 443 backend tests + 5 Flutter unit/widget tests, multi-stage `Dockerfile`, `docker-compose.yml`, and GitHub Actions CI.
 
 **Next milestones:**
 
-* Scaffold the Flutter web/mobile application against the OpenAPI contract.
+* Expand Flutter screens for membership management, supplier/relationship management, payments, refunds, and shipments.
 * Add Spring AI RAG over supplier documents and product specs.
 * Provision cloud deployment via Terraform on AWS.
 
@@ -585,6 +586,15 @@ TradeFlow/
 │       ├── .dockerignore
 │       ├── mvnw / mvnw.cmd
 │       └── pom.xml
+├── frontend/
+│   ├── lib/
+│   │   ├── config/                # API base URL config
+│   │   ├── models/                # Typed DTO models
+│   │   ├── screens/               # Login, Onboarding, Dashboard shell
+│   │   ├── services/              # ApiClient & TradeFlowApiService
+│   │   └── state/                 # SessionController
+│   ├── test/                      # Unit & widget tests
+│   └── pubspec.yaml
 ├── .env.example
 ├── docker-compose.yml
 ├── .gitignore
@@ -599,6 +609,7 @@ TradeFlow/
 
 * **Docker & Docker Compose** (recommended for running MySQL + API together, and required for Testcontainers integration tests)
 * **Java 17+** (if running or testing the backend directly with the Maven Wrapper)
+* **Flutter SDK** (for running or testing the `frontend/` web/mobile client)
 
 ### 1. Run with Docker Compose (Recommended)
 
@@ -632,13 +643,33 @@ cd backend/tradeflow-api
 
 Flyway applies migrations `V1`–`V10` automatically on startup.
 
-### 3. Run Automated Tests
+### 3. Run the Flutter Frontend
 
-Unit, `@WebMvcTest`, and MySQL `@Testcontainers` integration tests run with Docker available:
+With the backend running on `http://localhost:8080`:
+
+```bash
+cd frontend
+flutter pub get
+flutter run -d chrome
+```
+
+To point at a different backend URL, pass `--dart-define=API_BASE_URL=http://your-host:8080`.
+
+### 4. Run Automated Tests
+
+Backend unit, `@WebMvcTest`, and MySQL `@Testcontainers` integration tests (requires Docker):
 
 ```bash
 cd backend/tradeflow-api
 ./mvnw clean test        # or .\mvnw.cmd clean test on Windows
+```
+
+Frontend static analysis and unit/widget tests:
+
+```bash
+cd frontend
+flutter analyze
+flutter test
 ```
 
 Sensitive configuration values, API keys, database passwords, and cloud credentials must not be committed to the repository.
